@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BSIT Annual Dinner - Ticket Scanner</title>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f1f5f9; text-align: center; padding: 20px; margin: 0; }
+    .container { max-width: 500px; margin: 25px auto; background: white; padding: 22px; border-radius: 15px; box-shadow: 0 4px 18px #0002; }
+    h2 { color: #172554; }
+    #pin { width: 100%; box-sizing: border-box; padding: 12px; font-size: 18px; }
+    #reader { width: 100%; margin: 20px auto; }
+    #result { padding: 22px 10px; margin-top: 18px; border-radius: 10px; font-size: 22px; font-weight: bold; background: #e2e8f0; color: #334155; }
+    .valid { background: #dcfce7 !important; color: #166534 !important; }
+    .used, .invalid { background: #fee2e2 !important; color: #991b1b !important; }
+    .error { background: #fef3c7 !important; color: #92400e !important; }
+    #message { font-size: 15px; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>BSIT Annual Dinner</h2>
+    <p>Ticket Verification & Entry Scanner</p>
+    <input id="pin" type="password" placeholder="Enter gate PIN" autocomplete="off">
+    <div id="reader"></div>
+    <div id="result">READY TO SCAN</div>
+    <div id="message">Enter the PIN, then point the camera at a QR code.</div>
+  </div>
+
+  <script>
+    // Paste your web app URL here (it ends with /exec)
+    const API_URL = "PASTE_YOUR_EXEC_URL_HERE";
+
+    let processing = false;
+
+    function showResult(status, message, detail) {
+      const result = document.getElementById("result");
+      result.className = { VALID: "valid", USED: "used", ERROR: "error" }[status] || "invalid";
+      result.textContent = message;
+      document.getElementById("message").textContent = detail || "";
+    }
+
+    async function onScanSuccess(decodedText) {
+      if (processing) return;
+
+      const pin = document.getElementById("pin").value.trim();
+      if (!pin) {
+        showResult("ERROR", "ENTER THE GATE PIN", "");
+        return;
+      }
+
+      processing = true;
+      showResult("ERROR", "CHECKING TICKET...", "");
+
+      try {
+        const res = await fetch(API_URL, {
+          method: "POST",
+          body: JSON.stringify({ pin: pin, ticketId: decodedText })
+        });
+        const data = await res.json();
+        showResult(data.status, data.message, data.time ? "Entry time: " + data.time : "");
+      } catch (error) {
+        showResult("ERROR", "CONNECTION ERROR", "Do not admit yet. Check internet and scan again.");
+      }
+
+      setTimeout(function () { processing = false; }, 2500);
+    }
+
+    window.addEventListener("load", function () {
+      if (typeof Html5QrcodeScanner === "undefined") {
+        showResult("ERROR", "SCANNER FAILED TO LOAD", "Check your internet connection.");
+        return;
+      }
+      new Html5QrcodeScanner(
+        "reader",
+        { fps: 10, qrbox: { width: 250, height: 250 }, rememberLastUsedCamera: true },
+        false
+      ).render(onScanSuccess);
+    });
+  </script>
+</body>
+</html>
